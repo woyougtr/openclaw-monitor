@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OpenClaw Agent 监控</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #10b981;
+            --primary-light: #34d399;
+            --success: #22c55e;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --bg: #f0fdf4;
+            --card-bg: #ffffff;
+            --text: #1f2937;
+            --text-secondary: #6b7280;
+            --border: #e5e7eb;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            min-height: 100vh;
+            background: var(--bg);
+            background-image: 
+                radial-gradient(circle at 20% 20%, rgba(16, 185, 129, 0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(59, 130, 246, 0.08) 0%, transparent 50%);
+            color: var(--text);
+            padding: 20px;
+        }
+        .container { max-width: 900px; margin: 0 auto; }
+        h1 { 
+            text-align: center; 
+            margin-bottom: 24px; 
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--text);
+            letter-spacing: -0.5px;
+        }
+        h1 span {
+            background: linear-gradient(135deg, #10b981, #3b82f6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .card {
+            background: var(--card-bg);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 16px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+        }
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+        .card-title {
+            font-size: 15px;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .provider-badge {
+            background: linear-gradient(135deg, #10b981, #059669);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+            color: white;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+        }
+        .provider-badge:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4);
+        }
+        
+        .agent-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 16px;
+        }
+        .agent-card {
+            background: var(--card-bg);
+            border-radius: 16px;
+            padding: 16px;
+            border: 1px solid var(--border);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+            transition: all 0.2s;
+        }
+        .agent-card:hover {
+            border-color: var(--primary-light);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
+        }
+        .agent-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .agent-name {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text);
+        }
+        .status-badge {
+            padding: 4px 10px;
+            border-radius: 20px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        .status-badge.active {
+            background: rgba(34, 197, 94, 0.1);
+            color: var(--success);
+        }
+        .status-badge.idle {
+            background: rgba(107, 114, 128, 0.1);
+            color: var(--text-secondary);
+        }
+        .status-badge.working {
+            background: rgba(245, 158, 11, 0.1);
+            color: var(--warning);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+        .agent-info {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        .info-label {
+            color: var(--text-secondary);
+        }
+        .info-value {
+            font-weight: 500;
+            color: var(--text);
+        }
+        .info-value.primary { color: var(--primary); }
+        .info-value.warning { color: var(--warning); }
+        .info-value.danger { color: var(--danger); }
+        
+        .progress-bar {
+            background: #f3f4f6;
+            border-radius: 6px;
+            height: 6px;
+            margin-top: 8px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            border-radius: 6px;
+            transition: width 0.3s;
+        }
+        .progress-fill.low { background: linear-gradient(90deg, #34d399, #10b981); }
+        .progress-fill.medium { background: linear-gradient(90deg, #fbbf24, #f59e0b); }
+        .progress-fill.high { background: linear-gradient(90deg, #f87171, #ef4444); }
+        
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+        
+        .error {
+            background: #fef2f2;
+            border-radius: 12px;
+            padding: 16px;
+            color: #ef4444;
+            text-align: center;
+            font-size: 14px;
+        }
+        
+        .empty {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+        
+        .time {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-align: center;
+            margin-top: 16px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤖 <span>OpenClaw Agent 监控</span></h1>
+        
+        <div class="card">
+            <div class="card-header">
+                <span class="card-title">当前 Agent 状态</span>
+                <span class="provider-badge" onclick="fetchStatus()">🔄 刷新</span>
+            </div>
+            <div id="content">
+                <div class="loading">加载中...</div>
+            </div>
+            <div class="time" id="lastUpdate">--</div>
+        </div>
+    </div>
+
+    <script>
+        const REFRESH_INTERVAL = 30000;
+        let refreshTimer;
+        
+        async function fetchStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                
+                if (data.error) {
+                    throw new Error(data.error);
+                }
+                
+                renderStatus(data);
+            } catch (e) {
+                document.getElementById('content').innerHTML = `
+                    <div class="error">获取失败: ${e.message}</div>
+                `;
+            }
+        }
+        
+        function renderStatus(data) {
+            const agents = data.agents || [];
+            document.getElementById('lastUpdate').textContent = `最后更新: ${new Date().toLocaleTimeString()}`;
+            
+            if (!agents || agents.length === 0) {
+                document.getElementById('content').innerHTML = '<div class="empty">暂无 Agent 数据</div>';
+                return;
+            }
+            
+            const html = `
+                <div class="agent-grid">
+                    ${agents.map(agent => renderAgentCard(agent)).join('')}
+                </div>
+            `;
+            document.getElementById('content').innerHTML = html;
+        }
+        
+        function renderAgentCard(agent) {
+            const status = agent.status || 'idle';
+            const statusClass = status === 'active' ? 'active' : status === 'working' ? 'working' : 'idle';
+            const statusText = status === 'active' ? '活跃' : status === 'working' ? '工作中' : '空闲';
+            
+            const model = agent.model || '未知';
+            const inputTokens = formatNumber(agent.inputTokens || 0);
+            const outputTokens = formatNumber(agent.outputTokens || 0);
+            const contextUsage = agent.contextUsage || 0;
+            const contextClass = contextUsage > 80 ? 'high' : contextUsage > 50 ? 'medium' : 'low';
+            const duration = formatDuration(agent.duration || 0);
+            
+            return `
+                <div class="agent-card">
+                    <div class="agent-header">
+                        <span class="agent-name">${agent.name || 'Unknown'}</span>
+                        <span class="status-badge ${statusClass}">${statusText}</span>
+                    </div>
+                    <div class="agent-info">
+                        <div class="info-row">
+                            <span class="info-label">模型</span>
+                            <span class="info-value primary">${model}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">输入 Token</span>
+                            <span class="info-value">${inputTokens}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">输出 Token</span>
+                            <span class="info-value">${outputTokens}</span>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">上下文使用</span>
+                            <span class="info-value ${contextClass === 'high' ? 'danger' : contextClass === 'medium' ? 'warning' : ''}">${contextUsage}%</span>
+                        </div>
+                        <div class="progress-bar">
+                            <div class="progress-fill ${contextClass}" style="width:${contextUsage}%"></div>
+                        </div>
+                        <div class="info-row">
+                            <span class="info-label">持续时间</span>
+                            <span class="info-value">${duration}</span>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        function formatNumber(num) {
+            if (num >= 1000000) return (num / 1000000).toFixed(2) + 'M';
+            if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+            return num.toString();
+        }
+        
+        function formatDuration(ms) {
+            if (!ms || ms <= 0) return '--';
+            const seconds = Math.floor(ms / 1000);
+            const minutes = Math.floor(seconds / 60);
+            const hours = Math.floor(minutes / 60);
+            if (hours > 0) return `${hours}小时${minutes % 60}分`;
+            if (minutes > 0) return `${minutes}分${seconds % 60}秒`;
+            return `${seconds}秒`;
+        }
+        
+        function startAutoRefresh() {
+            fetchStatus();
+            refreshTimer = setInterval(fetchStatus, REFRESH_INTERVAL);
+        }
+        
+        startAutoRefresh();
+    </script>
+</body>
+</html>
